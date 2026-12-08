@@ -1,0 +1,1130 @@
+{
+  "name": "AI HR Payroll Automation",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "4f291846-2472-4a22-880f-9fcda6c7c908",
+      "name": "Run Payroll Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-month",
+              "name": "payroll_month",
+              "type": "string",
+              "value": "={{ $now.minus({ months: 1 }).toFormat('yyyy-MM') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ac76289c-ca23-4b77-ba34-7c374235d964",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        272,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1tI8MeXxEtCE4H18EzX6OvNyLxCxlQCX70YZVoDbsWZk",
+          "cachedResultName": "HR Payroll Demo"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Employees"
+        },
+        "options": {}
+      },
+      "id": "c9497431-79e8-4ea7-96f4-c42103b058b3",
+      "name": "Read Employees",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        496,
+        224
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "7eijp2P8bBvTasf9",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1tI8MeXxEtCE4H18EzX6OvNyLxCxlQCX70YZVoDbsWZk",
+          "cachedResultName": "HR Payroll Demo"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Attendance"
+        },
+        "options": {}
+      },
+      "id": "37098287-ef41-4ff2-96b7-b1105c5b7937",
+      "name": "Read Attendance",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        720,
+        224
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "7eijp2P8bBvTasf9",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1tI8MeXxEtCE4H18EzX6OvNyLxCxlQCX70YZVoDbsWZk",
+          "cachedResultName": "HR Payroll Demo"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Sales"
+        },
+        "options": {}
+      },
+      "id": "cd192e4e-79c3-48ac-b3d8-ed3edb05190a",
+      "name": "Read Sales",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        944,
+        224
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "7eijp2P8bBvTasf9",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1tI8MeXxEtCE4H18EzX6OvNyLxCxlQCX70YZVoDbsWZk",
+          "cachedResultName": "HR Payroll Demo"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Payroll_Report"
+        },
+        "options": {}
+      },
+      "id": "6fcd1e99-bd16-460e-be3a-473c3a15ea6f",
+      "name": "Read Existing Report",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1168,
+        224
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "7eijp2P8bBvTasf9",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Normalize, validate, reconcile and calculate payroll (deterministic, no AI).\n// n8n Code node, mode: Run Once for All Items.\n// Business rules are demonstration rules, not universal payroll rules.\n\nconst STANDARD_WORKING_DAYS = 22;\nconst HOURS_PER_DAY = 8;\nconst OVERTIME_MULTIPLIER = 1.5;\nconst HIGH_ABSENCE_DAYS = 3;        // deterministic flag threshold\nconst HIGH_OVERTIME_HOURS = 30;     // deterministic flag threshold\nconst MAX_COMMISSION_TO_BASE = 0.5; // commission > 50% of base salary is flagged\n\nconst config = $('Config').first().json;\nconst runAt = new Date().toISOString();\n\nfunction round2(n) { return Math.round((n + Number.EPSILON) * 100) / 100; }\nfunction normId(v) { return String(v === undefined || v === null ? '' : v).trim().toUpperCase().replace(/\\s+/g, ''); }\nfunction toNum(v) {\n  if (v === undefined || v === null) return NaN;\n  if (typeof v === 'number') return v;\n  const s = String(v).replace(/,/g, '').trim();\n  if (s === '') return NaN;\n  return Number(s);\n}\nfunction pad2(n) { return (n < 10 ? '0' : '') + n; }\n// Accepts \"2026-11\", \"2026-11-01\", \"11/1/2026\", \"Nov 2026\" or a Google Sheets date serial number.\nfunction normMonth(v) {\n  if (v === undefined || v === null || v === '') return '';\n  if (typeof v === 'number' || /^\\d{5}(\\.\\d+)?$/.test(String(v).trim())) {\n    const serial = Number(v);\n    const d = new Date(Date.UTC(1899, 11, 30) + Math.round(serial) * 86400000);\n    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1);\n  }\n  const s = String(v).trim();\n  let m = s.match(/^(\\d{4})[-\\/](\\d{1,2})([-\\/]\\d{1,2})?$/);\n  if (m) return m[1] + '-' + pad2(Number(m[2]));\n  m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/);\n  if (m) return m[3] + '-' + pad2(Number(m[1]));\n  const t = Date.parse('1 ' + s);\n  if (!isNaN(t)) { const d = new Date(t); return d.getFullYear() + '-' + pad2(d.getMonth() + 1); }\n  return '';\n}\nfunction readRows(nodeName) {\n  return $(nodeName).all()\n    .map(function (i) { return i.json || {}; })\n    .filter(function (r) { return Object.keys(r).some(function (k) { return k !== 'row_number' && r[k] !== '' && r[k] !== null && r[k] !== undefined; }); });\n}\n\nconst payrollMonth = normMonth(config.payroll_month);\nif (!payrollMonth) throw new Error('Config.payroll_month is missing or not in YYYY-MM format: ' + config.payroll_month);\n\nconst employeesRaw = readRows('Read Employees');\nconst attendanceRaw = readRows('Read Attendance');\nconst salesRaw = readRows('Read Sales');\nconst existingRaw = readRows('Read Existing Report');\nif (employeesRaw.length === 0) throw new Error('No employee records found in the Employees sheet. Check the sheet name and header row.');\n\nconst results = [];\nfunction addException(employeeId, category, details, suffix) {\n  const pk = (employeeId || 'UNKNOWN') + '|' + payrollMonth;\n  results.push({\n    record_status: category === 'INACTIVE_EXCLUDED' || category === 'ALREADY_APPROVED' || category === 'DUPLICATE_ROW_IGNORED' ? 'EXCLUDED' : 'INVALID',\n    exception_key: pk + '|' + category + (suffix ? '|' + suffix : ''),\n    processing_key: pk,\n    employee_id: employeeId || 'UNKNOWN',\n    payroll_month: payrollMonth,\n    category: category,\n    details: details,\n    detected_at: runAt\n  });\n}\n\n// Payroll rows that HR already approved are locked and never recalculated.\nconst approvedKeys = {};\nexistingRaw.forEach(function (r) {\n  const key = String(r.processing_key || '').trim();\n  if (key && String(r.approval_status || '').trim().toUpperCase() === 'APPROVED') approvedKeys[key] = true;\n});\n\n// Group a monthly dataset by employee for the payroll month.\nfunction groupMonthly(rows, sourceName) {\n  const map = {};\n  rows.forEach(function (r) {\n    const id = normId(r.employee_id);\n    const month = normMonth(r.payroll_month);\n    if (!id) { addException('UNKNOWN', 'INVALID_SOURCE_ROW', sourceName + ' row ' + (r.row_number || '?') + ' has no employee_id.', sourceName + (r.row_number || '')); return; }\n    if (!month) { addException(id, 'INVALID_SOURCE_ROW', sourceName + ' row ' + (r.row_number || '?') + ' has an invalid payroll_month: ' + r.payroll_month, sourceName + (r.row_number || '')); return; }\n    if (month !== payrollMonth) return;\n    (map[id] = map[id] || []).push(r);\n  });\n  return map;\n}\nconst attendanceById = groupMonthly(attendanceRaw, 'Attendance');\nconst salesById = groupMonthly(salesRaw, 'Sales');\n\nfunction signature(obj, fields) { return fields.map(function (f) { return String(obj[f] === undefined ? '' : obj[f]).trim().toLowerCase(); }).join('|'); }\n\n// Collapse duplicate rows: identical duplicates -> keep one; conflicting -> null (invalid).\nfunction pickSingle(rows, fields) {\n  if (!rows || rows.length === 0) return { row: null, duplicates: 0, conflict: false };\n  const sig = signature(rows[0], fields);\n  const conflict = rows.some(function (r) { return signature(r, fields) !== sig; });\n  return { row: conflict ? null : rows[0], duplicates: rows.length - 1, conflict: conflict };\n}\n\n// Group employees by normalized ID to detect duplicates.\nconst employeesById = {};\nconst employeeOrder = [];\nemployeesRaw.forEach(function (r) {\n  const id = normId(r.employee_id);\n  if (!id) { addException('UNKNOWN', 'MISSING_EMPLOYEE_ID', 'Employees row ' + (r.row_number || '?') + ' has no employee_id.', 'row' + (r.row_number || '')); return; }\n  if (!employeesById[id]) { employeesById[id] = []; employeeOrder.push(id); }\n  employeesById[id].push(r);\n});\n\nconst EMP_FIELDS = ['employee_name', 'monthly_salary', 'commission_rate', 'department', 'status'];\nconst ATT_FIELDS = ['working_days', 'present_days', 'absent_days', 'overtime_hours'];\nconst SALES_FIELDS = ['total_sales'];\n\nemployeeOrder.forEach(function (id) {\n  const pk = id + '|' + payrollMonth;\n  const empPick = pickSingle(employeesById[id], EMP_FIELDS);\n  if (empPick.conflict) {\n    addException(id, 'DUPLICATE_EMPLOYEE_CONFLICT', employeesById[id].length + ' Employees rows share this ID with different values. Payroll not processed until HR keeps exactly one record.');\n    return;\n  }\n  if (empPick.duplicates > 0) {\n    addException(id, 'DUPLICATE_ROW_IGNORED', empPick.duplicates + ' identical duplicate Employees row(s) ignored. Payroll processed once for this key.');\n  }\n  const e = empPick.row;\n  const status = String(e.status || '').trim().toLowerCase();\n  const name = String(e.employee_name || '').trim();\n  const salary = toNum(e.monthly_salary);\n  const rate = toNum(e.commission_rate);\n  const department = String(e.department || '').trim();\n\n  const invalid = [];\n  if (!name) invalid.push('employee_name is missing');\n  if (!(salary > 0)) invalid.push('monthly_salary must be a positive number (got \"' + e.monthly_salary + '\")');\n  if (isNaN(rate) || rate < 0 || rate > 1) invalid.push('commission_rate must be between 0 and 1 (got \"' + e.commission_rate + '\")');\n  if (!department) invalid.push('department is missing');\n  if (!status) invalid.push('status is missing');\n  if (invalid.length) { addException(id, 'INVALID_EMPLOYEE_DATA', invalid.join('; ')); return; }\n  if (status !== 'active') { addException(id, 'INACTIVE_EXCLUDED', 'Employee status is \"' + e.status + '\". Excluded from payroll.'); return; }\n  if (approvedKeys[pk]) { addException(id, 'ALREADY_APPROVED', 'Payroll for this key is already APPROVED in Payroll_Report. Not recalculated.'); return; }\n\n  const issues = [];   // data-quality issues that need HR review\n  const flags = [];    // deterministic anomaly flags\n  const errors = [];   // hard validation errors -> invalid record\n\n  // Attendance\n  const attPick = pickSingle(attendanceById[id], ATT_FIELDS);\n  let att = null;\n  if (attPick.conflict) errors.push('Conflicting duplicate attendance rows for ' + payrollMonth);\n  else if (!attPick.row) issues.push('MISSING_ATTENDANCE: no attendance record for ' + payrollMonth);\n  else {\n    if (attPick.duplicates > 0) flags.push('DUPLICATE_ATTENDANCE_ROWS_IGNORED');\n    const a = attPick.row;\n    att = { working_days: toNum(a.working_days), present_days: toNum(a.present_days), absent_days: toNum(a.absent_days), overtime_hours: toNum(a.overtime_hours) };\n    ATT_FIELDS.forEach(function (f) { if (isNaN(att[f]) || att[f] < 0) errors.push(f + ' must be a non-negative number (got \"' + a[f] + '\")'); });\n    if (!errors.length) {\n      if (att.present_days + att.absent_days !== att.working_days) errors.push('present_days + absent_days (' + (att.present_days + att.absent_days) + ') does not equal working_days (' + att.working_days + ')');\n      if (att.working_days !== STANDARD_WORKING_DAYS) flags.push('NON_STANDARD_WORKING_DAYS (' + att.working_days + ')');\n      if (att.absent_days >= HIGH_ABSENCE_DAYS) flags.push('HIGH_ABSENTEEISM (' + att.absent_days + ' days)');\n      if (att.overtime_hours > HIGH_OVERTIME_HOURS) flags.push('HIGH_OVERTIME (' + att.overtime_hours + ' h)');\n    }\n  }\n\n  // Sales\n  const salesPick = pickSingle(salesById[id], SALES_FIELDS);\n  let totalSales = null;\n  if (salesPick.conflict) errors.push('Conflicting duplicate sales rows for ' + payrollMonth);\n  else if (!salesPick.row) issues.push('MISSING_SALES: no sales record for ' + payrollMonth);\n  else {\n    if (salesPick.duplicates > 0) flags.push('DUPLICATE_SALES_ROWS_IGNORED');\n    totalSales = toNum(salesPick.row.total_sales);\n    if (isNaN(totalSales) || totalSales < 0) { errors.push('total_sales must be a non-negative number (got \"' + salesPick.row.total_sales + '\")'); totalSales = null; }\n  }\n\n  if (errors.length) { addException(id, 'INVALID_PAYROLL_INPUT', errors.join('; ')); return; }\n\n  // Deterministic payroll calculation.\n  const dailyRate = salary / STANDARD_WORKING_DAYS;\n  const attendanceDeduction = att ? round2(att.absent_days * dailyRate) : null;\n  const overtimePay = att ? round2(att.overtime_hours * (dailyRate / HOURS_PER_DAY) * OVERTIME_MULTIPLIER) : null;\n  const commission = totalSales !== null ? round2(totalSales * rate) : null;\n  const canCalculate = att !== null && totalSales !== null;\n  const netPay = canCalculate ? round2(salary - attendanceDeduction + overtimePay + commission) : null;\n  if (commission !== null && commission > salary * MAX_COMMISSION_TO_BASE) flags.push('HIGH_COMMISSION_RATIO (' + Math.round(commission / salary * 100) + '% of base)');\n  if (netPay !== null && netPay <= 0) flags.push('NON_POSITIVE_NET_PAY');\n\n  results.push({\n    record_status: canCalculate ? 'VALID' : 'NEEDS_REVIEW',\n    processing_key: pk,\n    employee_id: id,\n    employee_name: name,\n    department: department,\n    payroll_month: payrollMonth,\n    base_salary: salary,\n    commission_rate: rate,\n    working_days: att ? att.working_days : null,\n    present_days: att ? att.present_days : null,\n    absent_days: att ? att.absent_days : null,\n    overtime_hours: att ? att.overtime_hours : null,\n    daily_rate: round2(dailyRate),\n    attendance_deduction: attendanceDeduction,\n    overtime_pay: overtimePay,\n    total_sales: totalSales,\n    commission: commission,\n    net_pay: netPay,\n    validation_issues: issues.join('; '),\n    rule_flags: flags.join('; '),\n    calculated_at: runAt\n  });\n});\n\nreturn results.map(function (r) { return { json: r }; });\n"
+      },
+      "id": "bcba2f43-febc-4567-af81-edb9fc1d43ee",
+      "name": "Normalize and Calculate Payroll",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "proc-valid",
+              "leftValue": "={{ $json.record_status }}",
+              "rightValue": "VALID",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "proc-review",
+              "leftValue": "={{ $json.record_status }}",
+              "rightValue": "NEEDS_REVIEW",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "c5931e56-ce79-418c-b438-637638ec5719",
+      "name": "Is Record Processable?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1024,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// PURE DATA TRANSFORM: this Code node makes NO network calls. It builds one prompt per payroll record for the AI Agent \"Claude Anomaly Agent\" (model: Anthropic Chat Model sub-node).\n// n8n Code node, mode: Run Once for All Items.\n// Only minimum data is sent: no names, no emails. Claude explains anomalies; it never calculates or approves pay.\n\nconst items = $input.all();\n\n// Department peer context (averages of other calculated records) so Claude can judge 'unusual'.\nconst dept = {};\nitems.forEach(function (i) {\n  const r = i.json;\n  if (r.total_sales === null || r.total_sales === undefined) return;\n  const d = dept[r.department] = dept[r.department] || { n: 0, sales: 0, overtime: 0, absent: 0 };\n  d.n += 1; d.sales += Number(r.total_sales) || 0; d.overtime += Number(r.overtime_hours) || 0; d.absent += Number(r.absent_days) || 0;\n});\n\nconst SYSTEM_PROMPT = [\n  'You are a payroll audit assistant for an HR team. You review ONE employee payroll record that the payroll system already calculated with deterministic rules.',\n  'You must NOT recalculate, change or approve any salary amount. Your only job is to flag anomalies and explain them for a human HR reviewer.',\n  'Check for: unusual absenteeism (3 or more absent days out of 22), missing attendance records, missing sales records, unusually high overtime (more than 30 hours per month),',\n  'suspicious sales values (far above department peers, zero for Sales staff, negative), and potential payroll inconsistencies (present + absent not equal to working days, net pay missing, commission disproportionate to base salary).',\n  'Use the department peer context when judging what is unusual. A null value means the source record is missing.',\n  'risk_level: low = nothing unusual; medium = needs HR verification; high = likely data error or policy breach.',\n  'requires_human_approval must be true whenever anomaly_detected is true or risk_level is medium or high.',\n  'reason: factual, under 40 words, cite the numbers. recommended_action: one concrete step for HR, under 25 words.',\n  'Return ONLY the JSON object in the required output format. employee_id must equal the employee_id of the record.'\n].join(' ');\n\nreturn items.map(function (item, index) {\n  const r = item.json;\n  const d = dept[r.department];\n  const peers = d && d.n > 0 ? { department_records: d.n, avg_total_sales: Math.round(d.sales / d.n), avg_overtime_hours: Math.round(d.overtime / d.n * 10) / 10, avg_absent_days: Math.round(d.absent / d.n * 10) / 10 } : null;\n  const payload = {\n    employee_id: r.employee_id,\n    department: r.department,\n    payroll_month: r.payroll_month,\n    base_salary: r.base_salary,\n    commission_rate: r.commission_rate,\n    working_days: r.working_days,\n    present_days: r.present_days,\n    absent_days: r.absent_days,\n    overtime_hours: r.overtime_hours,\n    total_sales: r.total_sales,\n    attendance_deduction: r.attendance_deduction,\n    overtime_pay: r.overtime_pay,\n    commission: r.commission,\n    net_pay: r.net_pay,\n    data_quality: { record_status: r.record_status, validation_issues: r.validation_issues || 'none', rule_flags: r.rule_flags || 'none' },\n    department_peer_context: peers\n  };\n  return {\n    json: {\n      record: r,\n      ai_system_prompt: SYSTEM_PROMPT,\n      ai_user_prompt: 'Review this payroll record and report anomalies:\\n' + JSON.stringify(payload, null, 2)\n    },\n    pairedItem: { item: index }\n  };\n});\n"
+      },
+      "id": "3608bf1c-b926-4c5d-81ab-81f910550532",
+      "name": "Build AI Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1328,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.ai_user_prompt }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "={{ $json.ai_system_prompt }}",
+          "maxIterations": 3,
+          "enableStreaming": false,
+          "batching": {
+            "batchSize": 1,
+            "delayBetweenBatches": 500
+          }
+        }
+      },
+      "id": "dde9b76e-1b1b-449e-a927-4940183d7158",
+      "name": "Claude Anomaly Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1552,
+        416
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-opus-5-5",
+          "cachedResultName": "Claude Opus 5.5"
+        },
+        "options": {
+          "maxTokensToSample": 1024
+        }
+      },
+      "id": "7d7bb5c3-2ce9-4592-bce6-65a07d67354d",
+      "name": "Claude Opus 5.5 Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        1568,
+        640
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": "ADIXtS5a3u6VgwDz",
+          "name": "Anthropic account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"employee_id\": {\n      \"type\": \"string\",\n      \"description\": \"Exactly the employee_id of the record reviewed.\"\n    },\n    \"risk_level\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"low\",\n        \"medium\",\n        \"high\"\n      ]\n    },\n    \"anomaly_detected\": {\n      \"type\": \"boolean\"\n    },\n    \"reason\": {\n      \"type\": \"string\"\n    },\n    \"recommended_action\": {\n      \"type\": \"string\"\n    },\n    \"requires_human_approval\": {\n      \"type\": \"boolean\"\n    }\n  },\n  \"required\": [\n    \"employee_id\",\n    \"risk_level\",\n    \"anomaly_detected\",\n    \"reason\",\n    \"recommended_action\",\n    \"requires_human_approval\"\n  ]\n}"
+      },
+      "id": "98a86170-de13-459f-ac7a-5e9a8faaacd3",
+      "name": "Anomaly Report Format",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1696,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Validate and parse Claude's structured response, then decide HR review.\n// n8n Code node, mode: Run Once for Each Item.\n// Claude can add a flag, but it can never clear a deterministic flag or approve pay.\n\nconst record = $('Build AI Prompt').item.json.record;\nconst res = $json;\nconst RISK = ['low', 'medium', 'high'];\n\nlet ai = null;\nlet aiStatus = 'OK';\nlet aiError = '';\n\nif (res.error) {\n  aiStatus = 'AI_FAILED';\n  aiError = typeof res.error === 'string' ? res.error : (res.error.message || JSON.stringify(res.error)).slice(0, 300);\n} else {\n  let candidate = null;\n  // AI Agent output (Structured Output Parser): { output: { ... } }, or a JSON string.\n  if (res.output && typeof res.output === 'object') candidate = res.output;\n  else if (typeof res.output === 'string') {\n    const mo = res.output.match(/\\{[\\s\\S]*\\}/);\n    if (mo) { try { candidate = JSON.parse(mo[0]); } catch (e) { candidate = null; } }\n  }\n  const blocks = Array.isArray(res.content) ? res.content : [];\n  const toolBlock = blocks.find(function (b) { return b && b.type === 'tool_use' && b.name === 'report_payroll_anomaly'; });\n  if (!candidate && toolBlock) candidate = toolBlock.input;\n  if (!candidate) {\n    // Fallback (raw Messages API shape): a text block containing JSON.\n    const textBlock = blocks.find(function (b) { return b && b.type === 'text'; });\n    if (textBlock) {\n      const m = String(textBlock.text).match(/\\{[\\s\\S]*\\}/);\n      if (m) { try { candidate = JSON.parse(m[0]); } catch (e) { candidate = null; } }\n    }\n  }\n  const problems = [];\n  if (!candidate || typeof candidate !== 'object') problems.push('no structured output');\n  else {\n    if (String(candidate.employee_id || '').trim().toUpperCase() !== record.employee_id) problems.push('employee_id mismatch');\n    if (RISK.indexOf(String(candidate.risk_level).toLowerCase()) === -1) problems.push('invalid risk_level');\n    if (typeof candidate.anomaly_detected !== 'boolean') problems.push('anomaly_detected not boolean');\n    if (typeof candidate.requires_human_approval !== 'boolean') problems.push('requires_human_approval not boolean');\n    if (typeof candidate.reason !== 'string' || !candidate.reason.trim()) problems.push('reason missing');\n    if (typeof candidate.recommended_action !== 'string') problems.push('recommended_action missing');\n  }\n  if (problems.length) { aiStatus = 'AI_INVALID_RESPONSE'; aiError = problems.join('; '); }\n  else ai = candidate;\n}\n\nconst reviewReasons = [];\nif (record.record_status !== 'VALID') reviewReasons.push(record.validation_issues || 'Incomplete source data');\nif (record.rule_flags) reviewReasons.push('Rule flags: ' + record.rule_flags);\nif (aiStatus !== 'OK') reviewReasons.push(aiStatus + ': ' + aiError);\nconst riskLevel = ai ? String(ai.risk_level).toLowerCase() : 'unknown';\nif (ai && (ai.anomaly_detected || ai.requires_human_approval || riskLevel !== 'low')) reviewReasons.push('AI flagged (' + riskLevel + ')');\n\nconst out = Object.assign({}, record, {\n  ai_status: aiStatus,\n  ai_risk_level: ai ? riskLevel : (aiStatus === 'AI_FAILED' ? 'ai_unavailable' : 'ai_invalid'),\n  ai_anomaly_detected: ai ? ai.anomaly_detected : null,\n  ai_anomaly_reason: ai ? ai.reason.trim() : 'AI analysis unavailable (' + aiError + '). Manual review required.',\n  ai_recommended_action: ai ? String(ai.recommended_action).trim() : 'Review this record manually.',\n  needs_hr_review: reviewReasons.length > 0,\n  review_reasons: reviewReasons.join(' | ')\n});\nreturn { json: out };\n"
+      },
+      "id": "9163f5b3-e0cb-4ff2-861c-04c716e52cc5",
+      "name": "Validate AI Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1776,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "needs-review",
+              "leftValue": "={{ $json.needs_hr_review }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a9d57fd9-51d2-4c22-bbce-84caebda0fe4",
+      "name": "Needs HR Review?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2000,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "st-review",
+              "name": "review_status",
+              "type": "string",
+              "value": "HR_REVIEW_REQUIRED"
+            },
+            {
+              "id": "st-approval",
+              "name": "approval_status",
+              "type": "string",
+              "value": "PENDING"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "781f5914-6577-463e-bc7d-74fd3c828435",
+      "name": "Mark for HR Review",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2224,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "st-review",
+              "name": "review_status",
+              "type": "string",
+              "value": "NORMAL"
+            },
+            {
+              "id": "st-approval",
+              "name": "approval_status",
+              "type": "string",
+              "value": "PENDING"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "fb7c3ef0-92e4-48ee-933d-88c92934f6e0",
+      "name": "Mark as Normal",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2224,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1tI8MeXxEtCE4H18EzX6OvNyLxCxlQCX70YZVoDbsWZk",
+          "cachedResultName": "HR Payroll Demo"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Exceptions"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "exception_key"
+          ],
+          "value": {
+            "exception_key": "={{ $json.exception_key }}",
+            "processing_key": "={{ $json.processing_key }}",
+            "employee_id": "={{ $json.employee_id }}",
+            "payroll_month": "={{ $json.payroll_month }}",
+            "record_status": "={{ $json.record_status }}",
+            "category": "={{ $json.category }}",
+            "details": "={{ $json.details }}",
+            "detected_at": "={{ $json.detected_at }}"
+          },
+          "schema": [
+            {
+              "id": "exception_key",
+              "displayName": "exception_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "processing_key",
+              "displayName": "processing_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "employee_id",
+              "displayName": "employee_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payroll_month",
+              "displayName": "payroll_month",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "record_status",
+              "displayName": "record_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "detected_at",
+              "displayName": "detected_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "3c985024-da68-42ea-8a74-5b217b4d0849",
+      "name": "Log Invalid and Excluded Records",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1216,
+        976
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "7eijp2P8bBvTasf9",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "47f684ea-f8e2-4a11-88e3-3a2abaa63db5",
+      "name": "Monthly Payroll Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        192
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "48e1f3f4-0eb9-4207-95cd-5f755c46ea3b",
+      "name": "Merge Routed Records",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        2448,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1tI8MeXxEtCE4H18EzX6OvNyLxCxlQCX70YZVoDbsWZk",
+          "cachedResultName": "HR Payroll Demo"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Payroll_Report"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "processing_key"
+          ],
+          "value": {
+            "processing_key": "={{ $json.processing_key }}",
+            "employee_id": "={{ $json.employee_id }}",
+            "employee_name": "={{ $json.employee_name }}",
+            "payroll_month": "={{ $json.payroll_month }}",
+            "base_salary": "={{ $json.base_salary }}",
+            "present_days": "={{ $json.present_days ?? \"\" }}",
+            "absent_days": "={{ $json.absent_days ?? \"\" }}",
+            "overtime_hours": "={{ $json.overtime_hours ?? \"\" }}",
+            "attendance_deduction": "={{ $json.attendance_deduction ?? \"\" }}",
+            "overtime_pay": "={{ $json.overtime_pay ?? \"\" }}",
+            "total_sales": "={{ $json.total_sales ?? \"\" }}",
+            "commission": "={{ $json.commission ?? \"\" }}",
+            "net_pay": "={{ $json.net_pay ?? \"NOT CALCULATED - HR REVIEW\" }}",
+            "ai_risk_level": "={{ $json.ai_risk_level }}",
+            "ai_anomaly_reason": "={{ $json.ai_anomaly_reason }}",
+            "approval_status": "={{ $json.approval_status }}",
+            "review_status": "={{ $json.review_status }}",
+            "ai_recommended_action": "={{ $json.ai_recommended_action }}",
+            "validation_notes": "={{ $json.review_reasons }}",
+            "generated_at": "={{ $json.calculated_at }}"
+          },
+          "schema": [
+            {
+              "id": "processing_key",
+              "displayName": "processing_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "employee_id",
+              "displayName": "employee_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "employee_name",
+              "displayName": "employee_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payroll_month",
+              "displayName": "payroll_month",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "base_salary",
+              "displayName": "base_salary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "present_days",
+              "displayName": "present_days",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "absent_days",
+              "displayName": "absent_days",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "overtime_hours",
+              "displayName": "overtime_hours",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "attendance_deduction",
+              "displayName": "attendance_deduction",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "overtime_pay",
+              "displayName": "overtime_pay",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "total_sales",
+              "displayName": "total_sales",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "commission",
+              "displayName": "commission",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "net_pay",
+              "displayName": "net_pay",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ai_risk_level",
+              "displayName": "ai_risk_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ai_anomaly_reason",
+              "displayName": "ai_anomaly_reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "approval_status",
+              "displayName": "approval_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "review_status",
+              "displayName": "review_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ai_recommended_action",
+              "displayName": "ai_recommended_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "validation_notes",
+              "displayName": "validation_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "generated_at",
+              "displayName": "generated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "5cc949f2-4f50-44e3-a08f-87a5d1396a94",
+      "name": "Upsert Payroll Report",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1856,
+        128
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "7eijp2P8bBvTasf9",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build the payroll run summary (one item). n8n Code node, mode: Run Once for All Items.\nconst config = $('Config').first().json;\nconst routed = $('Merge Routed Records').all().map(function (i) { return i.json; });\nconst checked = $('Normalize and Calculate Payroll').all().map(function (i) { return i.json; });\n\nconst normal = routed.filter(function (r) { return r.review_status === 'NORMAL'; });\nconst review = routed.filter(function (r) { return r.review_status === 'HR_REVIEW_REQUIRED'; });\nconst invalid = checked.filter(function (r) { return r.record_status === 'INVALID'; });\nconst excluded = checked.filter(function (r) { return r.record_status === 'EXCLUDED'; });\nfunction sum(rows) { return Math.round(rows.reduce(function (s, r) { return s + (typeof r.net_pay === 'number' ? r.net_pay : 0); }, 0) * 100) / 100; }\nlet reportUrl = '';\ntry { reportUrl = 'https://docs.google.com/spreadsheets/d/' + $('Upsert Payroll Report').params.documentId.value; } catch (e) { reportUrl = ''; }\nfunction fmt(n) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }\nconst uncalculated = review.filter(function (r) { return typeof r.net_pay !== 'number'; }).length;\n\nconst lines = [\n  '<b>Payroll run for ' + config.payroll_month + '</b>',\n  'Employees processed: ' + routed.length,\n  'Total calculated payroll: ' + fmt(sum(routed)) + ' (normal records: ' + fmt(sum(normal)) + ')',\n  'Normal records: ' + normal.length,\n  'Records requiring HR review: ' + review.length + (uncalculated ? ' (' + uncalculated + ' without a calculated amount)' : ''),\n  'Invalid records needing correction: ' + invalid.length,\n  'Excluded or skipped (inactive, duplicates, already approved): ' + excluded.length,\n  '',\n  review.length ? 'Review: ' + review.map(function (r) { return r.employee_id + ' - ' + (r.ai_anomaly_reason || r.review_reasons); }).join('<br>') : 'No records need review.',\n  '',\n  reportUrl ? 'Report: <a href=\"' + reportUrl + '\">Payroll_Report</a>' : 'Report: Payroll_Report tab of the HR Payroll Demo spreadsheet',\n  '',\n  'All records are saved as PENDING. HR approves or rejects each record by changing approval_status in the Payroll_Report sheet.'\n];\nreturn [{ json: { payroll_month: config.payroll_month, processed: routed.length, normal_count: normal.length, review_count: review.length, invalid_count: invalid.length, excluded_count: excluded.length, total_payroll: sum(routed), report_url: reportUrl, message_html: lines.join('<br>') } }];\n"
+      },
+      "id": "0b3b5fe8-82a9-4dbf-8c1d-e50eb6fe3cad",
+      "name": "Build Payroll Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        128
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Run Payroll Manually": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Read Employees",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Employees": {
+      "main": [
+        [
+          {
+            "node": "Read Attendance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Attendance": {
+      "main": [
+        [
+          {
+            "node": "Read Sales",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Sales": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Report": {
+      "main": [
+        [
+          {
+            "node": "Normalize and Calculate Payroll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize and Calculate Payroll": {
+      "main": [
+        [
+          {
+            "node": "Is Record Processable?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Record Processable?": {
+      "main": [
+        [
+          {
+            "node": "Build AI Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Invalid and Excluded Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build AI Prompt": {
+      "main": [
+        [
+          {
+            "node": "Claude Anomaly Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Anomaly Agent": {
+      "main": [
+        [
+          {
+            "node": "Validate AI Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Opus 5.5 Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Claude Anomaly Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anomaly Report Format": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Claude Anomaly Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate AI Response": {
+      "main": [
+        [
+          {
+            "node": "Needs HR Review?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs HR Review?": {
+      "main": [
+        [
+          {
+            "node": "Mark for HR Review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark as Normal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark for HR Review": {
+      "main": [
+        [
+          {
+            "node": "Merge Routed Records",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Mark as Normal": {
+      "main": [
+        [
+          {
+            "node": "Merge Routed Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Monthly Payroll Schedule": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Routed Records": {
+      "main": [
+        [
+          {
+            "node": "Upsert Payroll Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Payroll Report": {
+      "main": [
+        [
+          {
+            "node": "Build Payroll Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Asia/Karachi",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "versionId": "f9c2fb3d-6872-44bc-a970-a857172cf4fb",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "31be7c0d09f4a67c07933536bdbcb0e06d8692bd20a964ec744439986d5a3864"
+  },
+  "nodeGroups": [
+    {
+      "id": "3100f0da-44f7-46d8-8d02-99822f40cd55",
+      "name": "Load payroll inputs",
+      "nodeIds": [
+        "ac76289c-ca23-4b77-ba34-7c374235d964",
+        "c9497431-79e8-4ea7-96f4-c42103b058b3",
+        "37098287-ef41-4ff2-96b7-b1105c5b7937",
+        "cd192e4e-79c3-48ac-b3d8-ed3edb05190a",
+        "6fcd1e99-bd16-460e-be3a-473c3a15ea6f"
+      ],
+      "description": "Sets the payroll month, then pulls employees, attendance, sales and the existing report from the demo spreadsheet"
+    },
+    {
+      "id": "cbfaf482-d040-40d9-9a35-20553ef24864",
+      "name": "Validate and calculate pay",
+      "nodeIds": [
+        "bcba2f43-febc-4567-af81-edb9fc1d43ee",
+        "c5931e56-ce79-418c-b438-637638ec5719"
+      ],
+      "description": "Dedupes and checks every record, computes pay with fixed rules, and splits off invalid or excluded rows"
+    },
+    {
+      "id": "fc024ff7-f2aa-41a2-9b5b-284ef70fa0e5",
+      "name": "Flag payroll anomalies",
+      "nodeIds": [
+        "3608bf1c-b926-4c5d-81ab-81f910550532",
+        "dde9b76e-1b1b-449e-a927-4940183d7158",
+        "7d7bb5c3-2ce9-4592-bce6-65a07d67354d",
+        "98a86170-de13-459f-ac7a-5e9a8faaacd3",
+        "9163f5b3-e0cb-4ff2-861c-04c716e52cc5",
+        "a9d57fd9-51d2-4c22-bbce-84caebda0fe4",
+        "781f5914-6577-463e-bc7d-74fd3c828435",
+        "fb7c3ef0-92e4-48ee-933d-88c92934f6e0",
+        "48e1f3f4-0eb9-4207-95cd-5f755c46ea3b"
+      ],
+      "description": "An AI agent on Claude Opus explains unusual records without names or emails; failures and flags route to HR review, never dropped"
+    },
+    {
+      "id": "a72f46ec-5a6f-4c4c-8b13-09e1ea068441",
+      "name": "Publish report for approval",
+      "nodeIds": [
+        "5cc949f2-4f50-44e3-a08f-87a5d1396a94",
+        "0b3b5fe8-82a9-4dbf-8c1d-e50eb6fe3cad"
+      ],
+      "description": "Upserts Payroll_Report as PENDING for HR to approve in the sheet, then builds a run summary"
+    }
+  ],
+  "id": "s6EHkMn5Cy3KaEKh",
+  "tags": []
+}

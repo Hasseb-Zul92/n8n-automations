@@ -1,0 +1,233 @@
+{
+  "name": "HR Payroll Error Monitoring",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "d37228bd-07e4-45d9-9a41-41c2e3f8d173",
+      "name": "On Payroll Workflow Failure",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Normalizes Error Trigger output. Handles both execution errors and trigger errors\n// (a trigger error has no execution id). Truncates long messages for the log.\nconst e = $json.execution || {};\nconst t = $json.trigger || {};\nconst wf = $json.workflow || {};\nconst err = e.error || t.error || {};\nconst message = String(err.message || err.description || 'Unknown error').slice(0, 500);\nreturn { json: {\n  logged_at: new Date().toISOString(),\n  execution_id: e.id ? String(e.id) : 'trigger-error',\n  workflow_id: wf.id || '',\n  workflow_name: wf.name || 'Unknown workflow',\n  failed_node: e.lastNodeExecuted || (err.node && err.node.name) || '',\n  error_message: message,\n  execution_url: e.url || '',\n  mode: e.mode || t.mode || '',\n  retry_of: e.retryOf || null\n} };"
+      },
+      "id": "54f01b88-cd23-46c3-9acc-adc0012e3d43",
+      "name": "Format Error Record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1tI8MeXxEtCE4H18EzX6OvNyLxCxlQCX70YZVoDbsWZk",
+          "cachedResultName": "HR Payroll Demo"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Error_Log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "logged_at": "={{ $json.logged_at }}",
+            "execution_id": "={{ $json.execution_id }}",
+            "workflow_id": "={{ $json.workflow_id }}",
+            "workflow_name": "={{ $json.workflow_name }}",
+            "failed_node": "={{ $json.failed_node }}",
+            "error_message": "={{ $json.error_message }}",
+            "execution_url": "={{ $json.execution_url }}",
+            "mode": "={{ $json.mode }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "logged_at",
+              "displayName": "logged_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "execution_id",
+              "displayName": "execution_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "workflow_id",
+              "displayName": "workflow_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "workflow_name",
+              "displayName": "workflow_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "failed_node",
+              "displayName": "failed_node",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "execution_url",
+              "displayName": "execution_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "mode",
+              "displayName": "mode",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "e69a1ac9-0658-4281-b475-59a4d9e8512e",
+      "name": "Append to Error_Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        448,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "7eijp2P8bBvTasf9",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "haseeb.zul92@gmail.com",
+        "subject": "={{ \"[n8n alert] \" + $('Format Error Record').item.json.workflow_name + \" failed\" }}",
+        "emailType": "text",
+        "message": "={{ \"<b>Workflow:</b> \" + $('Format Error Record').item.json.workflow_name + \"<br><b>Execution:</b> \" + $('Format Error Record').item.json.execution_id + \"<br><b>Failed node:</b> \" + $('Format Error Record').item.json.failed_node + \"<br><b>Time:</b> \" + $('Format Error Record').item.json.logged_at + \"<br><b>Error:</b> \" + $('Format Error Record').item.json.error_message + \"<br><a href=\\\"\" + $('Format Error Record').item.json.execution_url + \"\\\">Open execution</a>\" }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "61588c09-346a-4c97-88a7-2fe97783b601",
+      "name": "Email Failure Alert",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        672,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "webhookId": "2b7d6dfe-ecdc-45e3-8776-093ad0eabf3a",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "hZnXKZ8Q6dC59cZ6",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On Payroll Workflow Failure": {
+      "main": [
+        [
+          {
+            "node": "Format Error Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Error Record": {
+      "main": [
+        [
+          {
+            "node": "Append to Error_Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append to Error_Log": {
+      "main": [
+        [
+          {
+            "node": "Email Failure Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Asia/Karachi"
+  },
+  "versionId": "de9f2b20-09d3-4f1c-b6ac-53512f8251a1",
+  "meta": {
+    "instanceId": "31be7c0d09f4a67c07933536bdbcb0e06d8692bd20a964ec744439986d5a3864"
+  },
+  "nodeGroups": [],
+  "id": "IgscuFFrHqK97NLQ",
+  "tags": []
+}
